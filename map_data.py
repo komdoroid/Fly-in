@@ -1,5 +1,10 @@
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, model_validator
 from enum import Enum
+from typing import TypeAlias
+
+
+State: TypeAlias = tuple[str, int]
+EdgeKey: TypeAlias = tuple[str, str]
 
 
 class HubRole(Enum):
