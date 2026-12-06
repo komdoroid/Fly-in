@@ -19,7 +19,7 @@ class Drone:
         self.path: list[str] = path
         self.next_hub_index: int = 1
         # self.scheduleを追加して、pathとnext_hub_indexによる管理をやめる
-        # self.schedule: list[str] indexがターンをvalueが外ターンにdroneがいる場所を表す
+        # self.schedule: list[str] indexがターンをvalueがそのターンにdroneがいる場所を表す
 
     def update_place(self, next_hub: Hub) -> None:
         if (next_hub.zone_type != ZoneType.RESTRICTED
