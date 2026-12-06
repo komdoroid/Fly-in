@@ -11,9 +11,9 @@ from algorithem import PathFinder
 
 class Drone:
     def __init__(self,
-                 id,
-                 place,
-                 path,) -> None:
+                 id: int,
+                 place: Hub,
+                 path: list[str],) -> None:
         self.id: int = id
         self.place: Hub | tuple[str, str] = place
         self.path: list[str] = path

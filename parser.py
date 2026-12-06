@@ -115,7 +115,7 @@ class MapParser:
             print(e)
         return (Hub(name=splited_shub[0],
                     coordinates=(x_coord, y_coord),
-                    hub_role=role.value,
+                    hub_role=role,
                     **kwargs
                     ),
                 splited_shub[0])
@@ -177,7 +177,7 @@ class MapParser:
     def connection_parse(self, value: str) -> Connection:
         # 追加情報があるか確認
         mandatory_info, _, additional_info = value.partition('[')
-        # [xxx xxx]が含まれているの場合はこれをパース
+        # [xxx xxx]が含まれている場合はこれをパース
         meta = self._additional_info_parse(additional_info.strip(']'))
 
         kwargs: dict[str, Any] = {}
@@ -189,8 +189,10 @@ class MapParser:
                     'Please enter it in the following format'
                     ': (connection: hub1-roof1)'
                     )
+        # 可変長の形で渡すとmypyが認識してくれないのでアンパック
+        hub_a, hub_b = sorted(splited_connection)
         return Connection(
-                connected_hub=splited_connection,
+                connected_hub=(hub_a, hub_b),
                 **kwargs
                 )
 
