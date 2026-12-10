@@ -10,8 +10,8 @@ from map_data import (
 class PathFinder:
     def __init__(self, graph_structure: GraphStructure) -> None:
         # SimulationEngineを実装して全体のドローンの動きを制御する事
-        self.start_hub = graph_structure.start_hub
-        self.end_hub = graph_structure.end_hub
+        self.start_hub: str = graph_structure.start_hub
+        self.end_hub: str = graph_structure.end_hub
 
         self.hubs_by_name: dict[str, Hub] = self._build_hubs_by_name(
                 graph_structure.hub_list)
@@ -74,7 +74,8 @@ class PathFinder:
     def build_path_info(
             self,
             graph: dict[str, list[str]],
-            start: str) -> tuple[dict[str, float], dict[str, str]]:
+            start: str
+            ) -> tuple[dict[str, float], dict[str, str]]:
 
         # min_turns: dict[tuple[hub_name, turn], float]]にする
         # turnとcost(float)は一致するので
@@ -85,7 +86,7 @@ class PathFinder:
         # 経路復元用：直前のZoneを保持
         prev: dict[str, str] = {}
 
-        # 優先度付きキュー
+        # 優先度付きキュー (優先度, コスト, Zone Name)
         queue: list[tuple[float, int, str]] = [(0, 0, start)]
 
         while queue:
@@ -132,3 +133,39 @@ class PathFinder:
             start_to_end.append(prev[start_to_end[-1]])
         start_to_end.reverse()
         return start_to_end
+
+    def plan(self, table: ReservationTable) -> None | list[str]:
+        start_to_end: list[str] = [self.end_hub]
+        graph = self.adjacency_list
+        start = self.start_hub
+
+        # 経路復元用：直前のZoneを保持
+        prev: dict[str, str] = {}
+
+        # 優先度付きキュー (優先度, コスト, Zone Name)
+        queue: list[tuple[float, int, str]] = [(0, 0, start)]
+
+        # 訪問済み確認、ターンが違ったら別状態なので同一Hub、同一ターンのみ重複として削除
+        visited: set[str, float] = {(start, 0)}
+        visited: set[State] = set()
+        visited.add((start, 0))
+
+        while queue:
+            cost, priority, zone = heapq.heappop(queue)
+
+            for v in graph[zone]:
+                prio = priority
+                zone_type = self.hubs_by_name[v].zone_type
+                if zone_type == ZoneType.NORMAL:
+                    weight = 1
+                if zone_type == ZoneType.RESTRICTED:
+                    weight = 2
+                if zone_type == ZoneType.PRIORITY:
+                    # tupleの要素は前から評価して、ソートされる
+                    weight = 1
+                    prio -= 1
+                new_cost = cost + weight
+
+                # 同じコストで到達可能な場合は先に評価したルートが優先される
+                # つまり'priority'が小さい方が優先
+                visited.add((

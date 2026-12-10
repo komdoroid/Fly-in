@@ -44,13 +44,15 @@ class Drone:
 class SimulationEngine:
     def __init__(self,
                  drone_nums: int,
-                 path_finder: PathFinder) -> None:
+                 path_finder: PathFinder
+                 ) -> None:
         self.drone_nums: int = drone_nums
         self.path_finder: PathFinder = path_finder
         self.drones: list[Drone] = self._build_drones()
 
     def _build_drones(self) -> list[Drone]:
         drones: list[Drone] = []
+
         for i in range(1, self.drone_nums + 1):
             path = self.path_finder.find_path()
             start_hub = self.path_finder.get_start_instance()
