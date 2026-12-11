@@ -5,6 +5,8 @@ from map_data import (
         Connection,
         GraphStructure,
         )
+from reservation_table import (
+
 
 
 class PathFinder:
@@ -145,15 +147,37 @@ class PathFinder:
         # 優先度付きキュー (優先度, コスト, Zone Name)
         queue: list[tuple[float, int, str]] = [(0, 0, start)]
 
-        # 訪問済み確認、ターンが違ったら別状態なので同一Hub、同一ターンのみ重複として削除
-        visited: set[str, float] = {(start, 0)}
+        # 訪問済み確認用
+        # ターンが違ったら別状態なので同一Hub、同一ターンのみ重複として削除
         visited: set[State] = set()
-        visited.add((start, 0))
 
         while queue:
+            # キューから値を取り出す
             cost, priority, zone = heapq.heappop(queue)
 
+            # 訪問済みならスキップ
+            if (zone, cost) in visited:
+                continue
+
+            # ゴールなら経路を復元して返す
+            if zone == self.end_hub:
+                # 逆順でpathが得られるので、反転する
+                while start_to_end[-1] != self.start_hub:
+                    if start_to_end[-1] not in prev:
+                        return None
+                    start_to_end.append(prev[start_to_end[-1]])
+                start_to_end.reverse()
+                return start_to_end
+
+            # ターン上限を超えていないことを確認
+            ...
+
+            # 今いるZoneから次の状態への移行を列挙する
+            # normal or priorityの場合: 通過するconnectionと移動先Hubのチェック
+            # priorityの場合は優先度変数を-1
+            # restrictedの場合: 通過するconnectionと2ターン後の移動先Hubのチェック
             for v in graph[zone]:
+                # 確認中のZoneに移動可能か判定する
                 prio = priority
                 zone_type = self.hubs_by_name[v].zone_type
                 if zone_type == ZoneType.NORMAL:
