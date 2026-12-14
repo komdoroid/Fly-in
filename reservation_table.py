@@ -1,8 +1,6 @@
 from map_data import (
-        ZoneType,
         Hub,
         Connection,
-        GraphStructure,
         )
 
 
@@ -10,7 +8,7 @@ class ReservationTable:
     hub_usage: dict[tuple[str, int], int]    # (hub, turn) -> 台数
     link_usage: dict[tuple[str, int], int]   # (edge, turn) -> 台数
 
-    def hub_free(self, hub: Hub, turn: int) -> bool:
+    def hub_free(self, hub: Hub, turn: float) -> bool:
         ''' 移動しようとしているHubのcapacityに余裕があるか確認する
 
         Args:
@@ -29,7 +27,7 @@ class ReservationTable:
         is_free: bool = True
         return is_free
 
-    def link_free(self, conn: Connection, turn: int) -> bool:
+    def link_free(self, conn: Connection, turn: float) -> bool:
         ''' 移動しようとしているconnectionのcapacityに余裕があるか確認する
 
         Args:

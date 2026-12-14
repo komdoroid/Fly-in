@@ -1,12 +1,13 @@
 import heapq
 from map_data import (
+        State,
+        EdgeKey,
         ZoneType,
         Hub,
         Connection,
         GraphStructure,
         )
-from reservation_table import (
-
+from reservation_table import ReservationTable
 
 
 class PathFinder:
@@ -73,79 +74,15 @@ class PathFinder:
     def get_end_instance(self) -> Hub:
         return self.hubs_by_name[self.end_hub]
 
-    def build_path_info(
-            self,
-            graph: dict[str, list[str]],
-            start: str
-            ) -> tuple[dict[str, float], dict[str, str]]:
-
-        # min_turns: dict[tuple[hub_name, turn], float]]にする
-        # turnとcost(float)は一致するので
-        # min_turns: set[tuple[hub_name, turn]]が最終型？
-        # min_turns: dict[str, float] = {node: float('inf') for node in graph}
-        min_turns = {(start, 0)}
-
-        # 経路復元用：直前のZoneを保持
-        prev: dict[str, str] = {}
-
-        # 優先度付きキュー (優先度, コスト, Zone Name)
-        queue: list[tuple[float, int, str]] = [(0, 0, start)]
-
-        while queue:
-            cost, priority_index, zone = heapq.heappop(queue)
-
-            # すでにより短い経路が見つかっている場合はこのデータは無視
-            # ここはおそらくもういらない
-            # if cost > min_turns[zone]:
-            #     continue
-
-            # capacityを新しい条件とする
-
-            for v in graph[zone]:
-                priority = priority_index
-                zone_type = self.hubs_by_name[v].zone_type
-                if zone_type == ZoneType.NORMAL:
-                    weight = 1
-                if zone_type == ZoneType.RESTRICTED:
-                    weight = 2
-                if zone_type == ZoneType.PRIORITY:
-                    # tupleの要素は前から評価して、ソートされる
-                    weight = 1
-                    priority -= 1
-                new_cost = cost + weight
-
-                # 同じコストで到達可能な場合は先に評価したルートが優先される
-                # つまり'priority_index'が小さい方が優先
-                if new_cost < min_turns[v]:
-                    min_turns[v] = new_cost
-                    prev[v] = zone
-                    heapq.heappush(queue, (new_cost, priority, v))
-        return min_turns, prev
-
-    def find_path(self) -> None | list[str]:
-        start_to_end: list[str] = [self.end_hub]
-        min_turns, prev = self.build_path_info(
-                self.adjacency_list,
-                self.start_hub
-                )
-        # 逆順でpathが得られるので、反転する
-        while start_to_end[-1] != self.start_hub:
-            if start_to_end[-1] not in prev:
-                return None
-            start_to_end.append(prev[start_to_end[-1]])
-        start_to_end.reverse()
-        return start_to_end
-
-    def plan(self, table: ReservationTable) -> None | list[str]:
-        start_to_end: list[str] = [self.end_hub]
+    def plan(self, table: ReservationTable) -> None | list[State]:
         graph = self.adjacency_list
         start = self.start_hub
 
         # 経路復元用：直前のZoneを保持
-        prev: dict[str, str] = {}
+        prev: dict[State, State] = {}
 
         # 優先度付きキュー (優先度, コスト, Zone Name)
-        queue: list[tuple[float, int, str]] = [(0, 0, start)]
+        queue: list[tuple[int, int, str]] = [(0, 0, start)]
 
         # 訪問済み確認用
         # ターンが違ったら別状態なので同一Hub、同一ターンのみ重複として削除
@@ -153,16 +90,22 @@ class PathFinder:
 
         while queue:
             # キューから値を取り出す
+            # 同じコストで到達可能な場合は先に評価したルートが優先される
+            # つまり'priority'が小さい方が優先的に評価される
             cost, priority, zone = heapq.heappop(queue)
 
             # 訪問済みならスキップ
             if (zone, cost) in visited:
                 continue
 
+            # 未訪問だったので、訪問済みリストに追加して次に進む
+            visited.add((zone, cost))
+
             # ゴールなら経路を復元して返す
             if zone == self.end_hub:
+                start_to_end: list[State] = [(zone, cost)]
                 # 逆順でpathが得られるので、反転する
-                while start_to_end[-1] != self.start_hub:
+                while start_to_end[-1] != (self.start_hub, 0):
                     if start_to_end[-1] not in prev:
                         return None
                     start_to_end.append(prev[start_to_end[-1]])
@@ -170,6 +113,8 @@ class PathFinder:
                 return start_to_end
 
             # ターン上限を超えていないことを確認
+            # 現状のResarbationTable最大値 + 最短Dijkstraがターン上限
+            # これを１ドローン中に超えることはない
             ...
 
             # 今いるZoneから次の状態への移行を列挙する
@@ -177,19 +122,39 @@ class PathFinder:
             # priorityの場合は優先度変数を-1
             # restrictedの場合: 通過するconnectionと2ターン後の移動先Hubのチェック
             for v in graph[zone]:
-                # 確認中のZoneに移動可能か判定する
+                next_hub = self.hubs_by_name[v]
+                zone_type = next_hub.zone_type
                 prio = priority
-                zone_type = self.hubs_by_name[v].zone_type
-                if zone_type == ZoneType.NORMAL:
-                    weight = 1
-                if zone_type == ZoneType.RESTRICTED:
-                    weight = 2
-                if zone_type == ZoneType.PRIORITY:
-                    # tupleの要素は前から評価して、ソートされる
-                    weight = 1
-                    prio -= 1
-                new_cost = cost + weight
+                # 通過するconnection名を作成
+                hub_a, hub_b = sorted((zone, v))
+                through_conn = self.connections_by_name[(hub_a, hub_b)]
 
-                # 同じコストで到達可能な場合は先に評価したルートが優先される
-                # つまり'priority'が小さい方が優先
-                visited.add((
+                if (zone_type == ZoneType.NORMAL
+                        or zone_type == ZoneType.PRIORITY):
+                    if zone_type == ZoneType.PRIORITY:
+                        prio = priority - 1
+                    # 次Hubとそこに行くために通過するconnetionのチェック
+                    if (table.hub_free(next_hub, cost + 1)
+                            and table.link_free(through_conn, cost + 1)):
+                        # 移動が可能なのでprev, queueを更新
+                        if (v, cost + 1) not in prev:
+                            prev[(v, cost + 1)] = (zone, cost)
+                        heapq.heappush(queue, (cost + 1, prio, v))
+
+                if zone_type == ZoneType.RESTRICTED:
+                    # 次Hubとそこに行くために通過するconnetionのチェック
+                    # restrictedは２ターン後に次のHubに移動することに注意
+                    if (table.hub_free(next_hub, cost + 2)
+                            and table.link_free(through_conn, cost + 1)):
+                        # 移動が可能なのでprev, queueを更新
+                        if (v, cost + 2) not in prev:
+                            prev[(v, cost + 2)] = (zone, cost)
+                        heapq.heappush(queue, (cost + 2, prio, v))
+
+            # 待機
+            if (table.hub_free(self.hubs_by_name[zone], cost + 1)):
+                if (v, cost + 1) not in prev:
+                    prev[(zone, cost + 1)] = (zone, cost)
+                heapq.heappush(queue, (cost + 1, priority, zone))
+        # queueをすべて確認してGoalたどり着かない
+        return None
