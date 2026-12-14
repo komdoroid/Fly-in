@@ -1,4 +1,5 @@
 from map_data import (
+        State,
         HubRole,
         ZoneType,
         MapData,
@@ -54,7 +55,8 @@ class SimulationEngine:
         drones: list[Drone] = []
 
         for i in range(1, self.drone_nums + 1):
-            path = self.path_finder.find_path()
+            path: list[State] = self.path_finder.plan(ReservationTable)
+            # ReservationTable.reserve()で経路を予約する
             start_hub = self.path_finder.get_start_instance()
             drone = Drone(i, start_hub, path)
             drones.append(drone)
@@ -78,7 +80,7 @@ class SimulationEngine:
             return f"D{drone.id}-{'-'.join(drone.place)}"
 
     def advance_one_turn(self) -> tuple[int, str]:
-        """ 前ドローンの動きを１ターン進め、標準出力に情報を表示する。
+        """ 全ドローンの動きを１ターン進め、標準出力に情報を表示する。
 
         Args:
 

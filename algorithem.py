@@ -153,7 +153,7 @@ class PathFinder:
 
             # 待機
             if (table.hub_free(self.hubs_by_name[zone], cost + 1)):
-                if (v, cost + 1) not in prev:
+                if (zone, cost + 1) not in prev:
                     prev[(zone, cost + 1)] = (zone, cost)
                 heapq.heappush(queue, (cost + 1, priority, zone))
         # queueをすべて確認してGoalたどり着かない

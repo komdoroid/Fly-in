@@ -242,10 +242,10 @@ class MapParser:
                         hub, start_name = self.start_parse(value)
                         self.hub_list.append(hub)
                     case MapKeyType.END_HUB.value:
-                        hub, end_name = self.start_parse(value)
+                        hub, end_name = self.end_parse(value)
                         self.hub_list.append(hub)
                     case MapKeyType.HUB.value:
-                        hub, _ = self.start_parse(value)
+                        hub, _ = self.hub_parse(value)
                         self.hub_list.append(hub)
                     case MapKeyType.CONNECTION.value:
                         self.connection_list.append(
