@@ -6,14 +6,12 @@ from map_data import State, EdgeKey
 
 
 class ReservationTable:
-    hub_usage: dict[State, int]                 # (hub, turn) -> 台数
-    link_usage: dict[tuple[EdgeKey, int], int]  # (edge, turn) -> 台数
-    _last_turn: int
-
     def __init__(self, start_hub: str, end_hub: str) -> None:
-        self.hub_usage = {}
-        self.link_usage = {}
-        self._last_turn = 0
+        # (hub, turn) -> 台数
+        self.hub_usage: dict[State, int] = {}
+        # (edge, turn) -> 台数
+        self.link_usage: dict[tuple[EdgeKey, int], int] = {}
+        self._last_turn: int = 0
         self._unlimited: set[str] = {start_hub, end_hub}
 
     def hub_free(self, hub: Hub, turn: int) -> bool:

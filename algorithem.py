@@ -17,20 +17,16 @@ class PathFinder:
         self.end_hub: str = graph_structure.end_hub
 
         self.hubs_by_name: dict[str, Hub] = self._build_hubs_by_name(
-                graph_structure.hub_list)
+                graph_structure.hub_list
+                )
         self.connections_by_name: dict[tuple[str, str], Connection] = (
-                self._build_connections_by_name(
-                    graph_structure.connection_list))
+                self._build_connections_by_name(graph_structure.connection_list)
+                )
 
         self.adjacency_list: dict[str, list[str]] = (
                 self._build_adjacency_list(graph_structure))
-
-        # 何ターン目に何台ドローンがHubにいるか示す
-        # key: tuple[hub_name, turn]
-        # value: drone_num
-        self.reservation_table: dict[tuple[str, int], int]
-        # 何ターン目に何台ドローンがConnectionにいるか示す
-        self.reserve_conn_table: dict[tuple[tuple[str, str], int], int]
+        # 各Zoneからゴールまでのコストを記録した変数
+        self.dist_to_end: dict[str, int] = self._build_dist_to_end()
 
     def _build_hubs_by_name(self, hub_list: list[Hub]) -> dict[str, Hub]:
         hubs_by_name: dict[str, Hub] = {}
@@ -68,6 +64,28 @@ class PathFinder:
 
         return adj_list
 
+    def _build_dist_to_end(self) -> dict[str, int]:
+        dist_to_end: dict[str, int] = {self.end_hub: 0}
+        queue: list[tuple[int, str]] = [(0, self.end_hub)]
+
+        while queue:
+            # Goalから探索を開始することで、ゴールまでの距離が求まる
+            cost, zone = heapq.heappop(queue)
+
+            if cost > dist_to_end[zone]:
+                continue
+
+            for v in self.adjacency_list[zone]:
+                if self.hubs_by_name[zone].zone_type == ZoneType.RESTRICTED:
+                    weight = 2
+                else:
+                    weight = 1
+                if v not in dist_to_end or cost + weight < dist_to_end[v]:
+                    dist_to_end[v] = cost + weight
+                    heapq.heappush(queue, (cost + weight, v))
+
+        return dist_to_end
+
     def get_start_instance(self) -> Hub:
         return self.hubs_by_name[self.start_hub]
 
@@ -88,10 +106,15 @@ class PathFinder:
         # ターンが違ったら別状態なので同一Hub、同一ターンのみ重複として削除
         visited: set[State] = set()
 
+        # ゴールに到達可能なグラフであることを確認
+        shortest: None | int = self.dist_to_end.get(self.start_hub)
+        if shortest is None:
+            return None
+        max_turn: int = table.last_turn() + shortest
+
         while queue:
-            # キューから値を取り出す
             # 同じコストで到達可能な場合は先に評価したルートが優先される
-            # つまり'priority'が小さい方が優先的に評価される
+            # 'priority'が小さい方が優先的に評価される
             cost, priority, zone = heapq.heappop(queue)
 
             # 訪問済みならスキップ
@@ -115,7 +138,8 @@ class PathFinder:
             # ターン上限を超えていないことを確認
             # 現状のResarbationTable最大値 + 最短Dijkstraがターン上限
             # これを１ドローン中に超えることはない
-            ...
+            if cost + self.dist_to_end[zone] > max_turn:
+                continue
 
             # 今いるZoneから次の状態への移行を列挙する
             # normal or priorityの場合: 通過するconnectionと移動先Hubのチェック
@@ -133,6 +157,7 @@ class PathFinder:
                         or zone_type == ZoneType.PRIORITY):
                     if zone_type == ZoneType.PRIORITY:
                         prio = priority - 1
+
                     # 次Hubとそこに行くために通過するconnetionのチェック
                     if (table.hub_free(next_hub, cost + 1)
                             and table.link_free(through_conn, cost + 1)):

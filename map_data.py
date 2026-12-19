@@ -41,7 +41,7 @@ class Hub(BaseModel):
     '''
     name: str = Field(max_length=256)
     coordinates: tuple[int, int]
-    color: str = Field(max_length=256)
+    color: str | None = Field(max_length=256)
     hub_role: HubRole = HubRole.HUB
     zone_type: ZoneType = ZoneType.NORMAL
     max_drones: int | None = 1
