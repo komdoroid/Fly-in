@@ -25,6 +25,12 @@ UNIQU_KEYS: set[MapKeyType] = set(
         }
         )
 
+ROLE_OF: dict[MapKeyType, HubRole] = {
+        MapKeyType.HUB: HubRole.HUB,
+        MapKeyType.START_HUB: HubRole.START,
+        MapKeyType.END_HUB: HubRole.END
+        }
+
 
 class MapParser:
     def __init__(self, map_file: str) -> None:
@@ -44,9 +50,6 @@ class MapParser:
 
         Raises:
             ParseError: nb_dronesに数字以外が設定されているnb_dronesの値が負の値。
-
-        Examples:
-            使用例を記載する（doctest形式も可能）。
         """
         if not nb_drones.isdigit():
             raise ParseError("Values must be specified as numbers.")
@@ -63,11 +66,15 @@ class MapParser:
 
         Raises:
             ParseError: 'key1=value1 key2=value2'の形式でない場合
-
-        Examples:
-            使用例を記載する（doctest形式も可能）。
         '''
+        # xxxx=xxxx yyy y=yyyy
+        # 普通にsplitするとxxxx=xxxx, yyy, y=yyyyになる
+        # この時点でそれぞれの要素に"="が含まれていることを確認する。
+        # 含まれていない場合は追加情報の記述形式が間違っていることを示すエラーメッセージを表示
         try:
+            for pair in info.split():
+                if "=" not in pair:
+                    raise ParseError("Additional info format is 'xxxx=yyyy'.")
             return dict(pair.split('=') for pair in info.split())
         except ValueError as e:
             raise ParseError(e)
@@ -83,9 +90,6 @@ class MapParser:
 
         Raises:
             ParseError: nb_dronesに数字以外が設定されているnb_dronesの値が負の値。
-
-        Examples:
-            使用例を記載する（doctest形式も可能）。
         """
         # ' 'でsplit()しようとすると、追加情報[xxx xxx]もsplitされるので
         # 先に[xxx xxx]情報があるかどうかを調べる
@@ -112,7 +116,10 @@ class MapParser:
             x_coord = int(splited_shub[1])
             y_coord = int(splited_shub[2])
         except ValueError as e:
-            print(e)
+            raise ParseError(
+                    f"coordinates must be integers: "
+                    f"'{splited_shub[1]} {splited_shub[2]}'"
+                    ) from e
         return (Hub(name=splited_shub[0],
                     coordinates=(x_coord, y_coord),
                     hub_role=role,
@@ -132,9 +139,6 @@ class MapParser:
         Raises:
             ParseError:
             ValidationError:
-
-        Examples:
-            使用例を記載する（doctest形式も可能）。
         """
         return self._parse_zone(start_hub, HubRole.START)
 
@@ -215,6 +219,10 @@ class MapParser:
         Examples:
             使用例を記載する（doctest形式も可能）。
         """
+        # 重複確認用
+        hub_names: set[str] = set()
+        conn_names: set[tuple[str, str]] = set()
+
         with open(self.map_file, 'r') as f:
             seen: set[MapKeyType] = set()
             for line_nb, line in enumerate(f, start=1):
@@ -235,32 +243,45 @@ class MapParser:
                     raise ParseError(
                             f"{line_nb}: "
                             "The separator in the map file is incorrect")
-                match key:
-                    case MapKeyType.NB_DRONES.value:
-                        self.nb_drones = self.nb_drones_parse(value)
-                    case MapKeyType.START_HUB.value:
-                        hub, start_name = self.start_parse(value)
-                        self.hub_list.append(hub)
-                    case MapKeyType.END_HUB.value:
-                        hub, end_name = self.end_parse(value)
-                        self.hub_list.append(hub)
-                    case MapKeyType.HUB.value:
-                        hub, _ = self.hub_parse(value)
-                        self.hub_list.append(hub)
-                    case MapKeyType.CONNECTION.value:
-                        self.connection_list.append(
-                                self.connection_parse(value)
-                                )
-                    case _:
-                        raise ParseError(
-                                f"{line_nb}: "
-                                "The key name in the map file is incorrect")
-            # ループ後にUNIQU_KEYSの中から出現しなかったものをチェック
+                try:
+                    match key:
+                        case MapKeyType.NB_DRONES.value:
+                            self.nb_drones = self.nb_drones_parse(value)
+                        case (MapKeyType.START_HUB.value
+                              | MapKeyType.END_HUB.value
+                              | MapKeyType.HUB.value):
+                            hub, name = self._parse_zone(
+                                    value, ROLE_OF[key_type])
+                            if name in hub_names:
+                                raise ParseError("duplicate hub '{name}'")
+                            hub_names.add(name)
+                            self.hub_list.append(hub)
+                            if key_type == MapKeyType.START_HUB:
+                                start_name = name
+                            if key_type == MapKeyType.END_HUB:
+                                end_name = name
+                        case MapKeyType.CONNECTION.value:
+                            conn = self.connection_parse(value)
+                            a, b = conn.connected_hub
+                            if conn.connected_hub in conn_names:
+                                raise ParseError(
+                                        f"duplicate connection '{a}-{b}'")
+                            conn_names.add(conn.connected_hub)
+                            self.connection_list.append(conn)
+                        case _:
+                            raise ParseError(
+                                    f"{line_nb}: "
+                                    "The key name in the map "
+                                    "file is incorrect")
+                except ParseError as e:
+                    raise ParseError(f"{line_nb}: {e}") from e
+        # ループ後にUNIQU_KEYSの中から出現しなかったものをチェック
         if (UNIQU_KEYS - seen):
             raise ParseError(f"line {line_nb}: "
                              "Missing required key(s) "
                              f"{UNIQU_KEYS - seen}"
                              )
+
         # 最後にMapData Classにデータを詰めてreturn
         return MapData(nb_drones=self.nb_drones,
                        graph_structure=GraphStructure(
