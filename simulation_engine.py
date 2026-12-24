@@ -1,11 +1,7 @@
 from map_data import (
         State,
-        HubRole,
         ZoneType,
-        MapData,
-        GraphStructure,
         Hub,
-        Connection
         )
 from algorithem import PathFinder
 from reservation_table import ReservationTable
@@ -140,9 +136,6 @@ class SimulationEngine:
         Examples:
             使用例を記載する（doctest形式も可能）
         """
-        for d in self.drones:
-            print(d.path)
-
         while True:
             delivered_num, log_output = self.advance_one_turn()
             print(log_output)

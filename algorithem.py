@@ -1,7 +1,6 @@
 import heapq
 from map_data import (
         State,
-        EdgeKey,
         ZoneType,
         Hub,
         Connection,
@@ -20,7 +19,8 @@ class PathFinder:
                 graph_structure.hub_list
                 )
         self.connections_by_name: dict[tuple[str, str], Connection] = (
-                self._build_connections_by_name(graph_structure.connection_list)
+                self._build_connections_by_name(
+                    graph_structure.connection_list)
                 )
 
         self.adjacency_list: dict[str, list[str]] = (

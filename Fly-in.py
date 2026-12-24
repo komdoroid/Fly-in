@@ -6,7 +6,7 @@ from simulation_engine import SimulationEngine, UnreachableError
 from reservation_table import ReservationTable
 
 
-def flyin(map_file: str) -> None:
+def flyin(map_file: str) -> int:
     parser = MapParser(map_file)
     try:
         map_data: MapData = parser.main_process()
@@ -22,12 +22,22 @@ def flyin(map_file: str) -> None:
                 )
 
         simulation_engine.run_all_turns()
+        return 0
     except (ParseError,
             UnreachableError,
+            OSError,
             ValueError) as e:
         print(e)
-        return
+        return 1
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(f"Usage: python3 {sys.argv[0]} <map_file>",
+              file=sys.stderr)
+        return 1
+    return (flyin(sys.argv[1]))
 
 
 if __name__ == '__main__':
-    flyin(sys.argv[1])
+    sys.exit(main())

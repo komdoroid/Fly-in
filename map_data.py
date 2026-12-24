@@ -1,4 +1,8 @@
-from pydantic import BaseModel, Field, model_validator
+from pydantic import (BaseModel,
+                      Field,
+                      model_validator,
+                      field_validator,
+                      classmethod)
 from enum import Enum
 from typing import TypeAlias
 
@@ -44,7 +48,14 @@ class Hub(BaseModel):
     color: str | None = Field(default=None, max_length=256)
     hub_role: HubRole = HubRole.HUB
     zone_type: ZoneType = ZoneType.NORMAL
-    max_drones: int | None = 1
+    max_drones: int | None = Field(default=1, ge=1)
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, name: str) -> str:
+        if '-' in name:
+            raise ValueError("Please do not include '-' in 'name'")
+        return name
 
 
 class Connection(BaseModel):
@@ -52,7 +63,7 @@ class Connection(BaseModel):
     Connectionの情報を保持するデータクラス
     '''
     connected_hub: tuple[str, str]
-    max_link_capacity: int | None = 1
+    max_link_capacity: int | None = Field(default=1, ge=1)
     # zoneA-zoneB, zoneB-zoneAのような重複がないことを保証する必要がある
 
 

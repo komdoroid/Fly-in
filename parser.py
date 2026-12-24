@@ -1,5 +1,6 @@
 from typing import Any
 from enum import Enum
+from pydantic import ValidationError
 from map_data import (
         HubRole,
         MapData,
@@ -7,6 +8,10 @@ from map_data import (
         Hub,
         Connection
         )
+
+
+class ParseError(Exception):
+    ...
 
 
 class MapKeyType(Enum):
@@ -53,6 +58,8 @@ class MapParser:
         """
         if not nb_drones.isdigit():
             raise ParseError("Values must be specified as numbers.")
+        if int(nb_drones) < 1:
+            raise ParseError("nb_drones must be a positive integer.")
         return int(nb_drones)
 
     def _additional_info_parse(self, info: str) -> dict[str, Any]:
@@ -103,10 +110,11 @@ class MapParser:
             kwargs['zone_type'] = meta['zone']
         if 'color' in meta:
             kwargs['color'] = meta['color']
-        if 'max_drones' in meta:
+        if 'max_drones' in meta and role == HubRole.HUB:
+            # startとendの場合はmax_dronesを無視
             kwargs['max_drones'] = meta['max_drones']
         # 前後の空白を除いたうえで、' 'で分割
-        splited_shub = mandatory_info.strip().split(' ')
+        splited_shub = mandatory_info.strip().split()
         if len(splited_shub) != 3:
             raise ParseError(
                     'Please enter it in the following format'
@@ -154,9 +162,6 @@ class MapParser:
         Raises:
             ParseError:
             ValidationError:
-
-        Examples:
-            使用例を記載する（doctest形式も可能）。
         """
         return self._parse_zone(end_hub, HubRole.END)
 
@@ -172,13 +177,10 @@ class MapParser:
         Raises:
             ParseError:
             ValidationError:
-
-        Examples:
-            使用例を記載する（doctest形式も可能）。
         """
         return self._parse_zone(hub, HubRole.HUB)
 
-    def connection_parse(self, value: str) -> Connection:
+    def connection_parse(self, value: str, hub_names: set[str]) -> Connection:
         # 追加情報があるか確認
         mandatory_info, _, additional_info = value.partition('[')
         # [xxx xxx]が含まれている場合はこれをパース
@@ -195,10 +197,45 @@ class MapParser:
                     )
         # 可変長の形で渡すとmypyが認識してくれないのでアンパック
         hub_a, hub_b = sorted(splited_connection)
+        if ((hub_a.strip() not in hub_names) or
+                (hub_b.strip() not in hub_names)):
+            raise ParseError(
+                    'The hub name included in '
+                    'this connection has not been defined')
         return Connection(
                 connected_hub=(hub_a, hub_b),
                 **kwargs
                 )
+
+    def _check_first_line(self, key_type: MapKeyType, seen: set[MapKeyType]
+                          ) -> None:
+        """ 'nb_drones'がファイルの先頭行（コメント除く）に記載されていることを確認する
+
+        Args:
+            key_type : コメントを除くファイル先頭行に出てきたMapKeyType
+            seen : すでにファイルに出現しているMapKeyType
+
+        Returns:
+            None
+
+        Raises:
+            ParseError : 'nb_drones'が先頭行でない場合
+        """
+        if seen:
+            raise ParseError(
+                    'The "nb_drones" line must be at the beginning of the '
+                    'file'
+                    )
+        return
+
+    def _check_uniqu_keys(self,  key_type: MapKeyType, seen: set[MapKeyType]
+                          ) -> None:
+        if key_type in seen:
+            raise ParseError(
+                    f"'{key_type.value}' is defined "
+                    "more than once"
+                    )
+        return
 
     def main_process(self) -> MapData:
         """関数の概要を1行で簡潔に記述する（サマリー行）。
@@ -215,9 +252,6 @@ class MapParser:
 
         Raises:
             ValueError: exponent に負の整数が指定された場合（例外の説明）。
-
-        Examples:
-            使用例を記載する（doctest形式も可能）。
         """
         # 重複確認用
         hub_names: set[str] = set()
@@ -230,20 +264,25 @@ class MapParser:
                 if not content:
                     continue
                 key, sep, value = content.partition(':')
-                key, value = key.strip(), value.strip()
-                key_type = MapKeyType(key)
-                if key_type in UNIQU_KEYS:
-                    if key_type in seen:
-                        raise ParseError(
-                                f"line {line_nb}: "
-                                f"'{key_type.value}' is defined more than once"
-                                )
-                    seen.add(key_type)
                 if not sep:
                     raise ParseError(
                             f"{line_nb}: "
                             "The separator in the map file is incorrect")
+                key, value = key.strip(), value.strip()
                 try:
+                    key_type = MapKeyType(key)
+
+                    # 'nb_dronesの場合は先頭行チェック
+                    if key_type == MapKeyType.NB_DRONES:
+                        self._check_first_line(key_type, seen)
+
+                    # 一度しか出現しないKeyの場合は重複チェック
+                    if key_type in UNIQU_KEYS:
+                        # 重複した場合は例外をraise
+                        self._check_uniqu_keys(key_type, seen)
+                        # 例外がraiseされないなら次に進む
+                        seen.add(key_type)
+
                     match key:
                         case MapKeyType.NB_DRONES.value:
                             self.nb_drones = self.nb_drones_parse(value)
@@ -253,7 +292,7 @@ class MapParser:
                             hub, name = self._parse_zone(
                                     value, ROLE_OF[key_type])
                             if name in hub_names:
-                                raise ParseError("duplicate hub '{name}'")
+                                raise ParseError(f"duplicate hub '{name}'")
                             hub_names.add(name)
                             self.hub_list.append(hub)
                             if key_type == MapKeyType.START_HUB:
@@ -261,7 +300,7 @@ class MapParser:
                             if key_type == MapKeyType.END_HUB:
                                 end_name = name
                         case MapKeyType.CONNECTION.value:
-                            conn = self.connection_parse(value)
+                            conn = self.connection_parse(value, hub_names)
                             a, b = conn.connected_hub
                             if conn.connected_hub in conn_names:
                                 raise ParseError(
@@ -273,13 +312,13 @@ class MapParser:
                                     f"{line_nb}: "
                                     "The key name in the map "
                                     "file is incorrect")
-                except ParseError as e:
+                except (ParseError, ValueError) as e:
                     raise ParseError(f"{line_nb}: {e}") from e
         # ループ後にUNIQU_KEYSの中から出現しなかったものをチェック
-        if (UNIQU_KEYS - seen):
-            raise ParseError(f"line {line_nb}: "
-                             "Missing required key(s) "
-                             f"{UNIQU_KEYS - seen}"
+        missing = UNIQU_KEYS - seen
+        if missing:
+            raise ParseError(f"Missing required key(s) "
+                             f"{missing}"
                              )
 
         # 最後にMapData Classにデータを詰めてreturn
@@ -291,7 +330,3 @@ class MapParser:
                            connection_list=self.connection_list
                            )
                        )
-
-
-class ParseError(Exception):
-    ...
