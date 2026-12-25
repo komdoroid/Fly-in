@@ -207,12 +207,11 @@ class MapParser:
                 **kwargs
                 )
 
-    def _check_first_line(self, key_type: MapKeyType, seen: set[MapKeyType]
+    def _check_first_line(self, seen: set[MapKeyType]
                           ) -> None:
         """ 'nb_drones'がファイルの先頭行（コメント除く）に記載されていることを確認する
 
         Args:
-            key_type : コメントを除くファイル先頭行に出てきたMapKeyType
             seen : すでにファイルに出現しているMapKeyType
 
         Returns:
@@ -221,7 +220,7 @@ class MapParser:
         Raises:
             ParseError : 'nb_drones'が先頭行でない場合
         """
-        if seen:
+        if MapKeyType.NB_DRONES not in seen:
             raise ParseError(
                     'The "nb_drones" line must be at the beginning of the '
                     'file'
@@ -272,9 +271,9 @@ class MapParser:
                 try:
                     key_type = MapKeyType(key)
 
-                    # 'nb_dronesの場合は先頭行チェック
-                    if key_type == MapKeyType.NB_DRONES:
-                        self._check_first_line(key_type, seen)
+                    # 'nb_dronesが先頭行
+                    if key_type != MapKeyType.NB_DRONES:
+                        self._check_first_line(seen)
 
                     # 一度しか出現しないKeyの場合は重複チェック
                     if key_type in UNIQU_KEYS:

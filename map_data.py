@@ -1,8 +1,7 @@
 from pydantic import (BaseModel,
                       Field,
-                      model_validator,
                       field_validator,
-                      classmethod)
+                      )
 from enum import Enum
 from typing import TypeAlias
 

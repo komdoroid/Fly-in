@@ -22,6 +22,29 @@ class Drone:
         self.next_hub_index: int = 1
         self.schedule: list[str] = self._build_schedule()
 
+    def _build_schedule(self) -> list[str]:
+        schedule: list[str] = []
+        # len(self.path) - 1まで見るのであらかじめ先頭を格納しておく
+        if (not self.path) or (len(self.path) < 2):
+            return schedule
+        schedule.append(self.schedule[0])
+        for i in range(len(self.path) - 1):
+            # 2つずつ見て移動先をscheduleに追加する
+            from_z, from_t = self.path[i]
+            to_z, to_t = self.path[i + 1]
+
+            # ターン差が2の場合はrestrictedへの移動。
+            # なのでコネクションとrestricted Hubを追加
+            if (to_t - from_t == 2):
+                schedule.append(f'{from_z}-{to_z}')
+                schedule.append(to_z)
+            elif (to_t - from_t == 1):
+                schedule.append(to_z)
+            else:
+                continue
+
+        return schedule
+
     def update_place(self, next_hub: Hub) -> None:
         if (next_hub.zone_type != ZoneType.RESTRICTED
                 or isinstance(self.place, tuple)):
@@ -40,10 +63,6 @@ class Drone:
 
     def get_next_hub_name(self) -> str:
         return self.path[self.next_hub_index][0]
-
-    def _build_schedule(self) -> list[str]:
-        schedule = [z[0] for z in self.path]
-        return schedule
 
 
 class SimulationEngine:
@@ -136,6 +155,8 @@ class SimulationEngine:
         Examples:
             使用例を記載する（doctest形式も可能）
         """
+        for d in self.drones:
+            print(d.schedule)
         while True:
             delivered_num, log_output = self.advance_one_turn()
             print(log_output)
