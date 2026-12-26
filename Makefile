@@ -1,4 +1,4 @@
-.PHONY: install run debug lint lint-strict build clean fclean
+.PHONY: install run visual debug lint lint-strict build clean fclean
 
 VENV = .venv
 PYTHON := $(VENV)/bin/python
@@ -10,6 +10,9 @@ install:
 
 run:
 	$(PYTHON) Fly-in.py $(MAP)
+
+visual:
+	$(PYTHON) Fly-in.py --visual $(MAP)
 
 debug:
 	$(PYTHON) -m pdb Fly-in.py $(MAP)

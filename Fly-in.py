@@ -1,19 +1,43 @@
 """Fly-inのエントリーポイント。"""
 import sys
-from map_data import MapData
+from map_data import GraphStructure, MapData
 from algorithem import PathFinder
 from parser import MapParser, ParseError
-from simulation_engine import SimulationEngine, UnreachableError
+from simulation_engine import Drone, SimulationEngine, UnreachableError
 from reservation_table import ReservationTable
 
 
-def flyin(map_file: str) -> int:
+def show_visual(graph: GraphStructure, drones: list[Drone]) -> None:
+    """ドローンの動きをウィンドウに表示する。
+
+    GUIが使えない環境では、メッセージを標準エラー出力に表示して終わる。
+
+    Args:
+        graph(GraphStructure): MapのGraph構造
+        drones(list[Drone]): 経路を計画済みのドローンの一覧
+    """
+    # tkinterがない環境でも通常の実行ができるように、ここでimportする
+    try:
+        from visualizer import Visualizer, VisualizerError
+    except ImportError as e:
+        print(f"Visualizer is not available: {e}", file=sys.stderr)
+        return
+    # ウィンドウを開いたまま強制終了されても、テキスト出力が残るようにする
+    sys.stdout.flush()
+    try:
+        Visualizer(graph, drones).run()
+    except VisualizerError as e:
+        print(e, file=sys.stderr)
+
+
+def flyin(map_file: str, visual: bool = False) -> int:
     """マップを読み込み、シミュレーションを実行する。
 
     想定されるエラーはここで捕捉し、メッセージを標準出力に表示する。
 
     Args:
         map_file(str): マップファイルのパス
+        visual(bool): Trueなら、出力の後にウィンドウでも動きを表示する
 
     Returns:
         int: 終了コード。正常終了なら0、エラーなら1。
@@ -33,6 +57,8 @@ def flyin(map_file: str) -> int:
                 )
 
         simulation_engine.run_all_turns()
+        if visual:
+            show_visual(map_data.graph_structure, simulation_engine.drones)
         return 0
     except (ParseError,
             UnreachableError,
@@ -48,11 +74,15 @@ def main() -> int:
     Returns:
         int: 終了コード。正常終了なら0、引数の誤りやエラーなら1。
     """
-    if len(sys.argv) != 2:
-        print(f"Usage: python3 {sys.argv[0]} <map_file>",
+    args = sys.argv[1:]
+    visual = '--visual' in args
+    if visual:
+        args.remove('--visual')
+    if len(args) != 1:
+        print(f"Usage: python3 {sys.argv[0]} [--visual] <map_file>",
               file=sys.stderr)
         return 1
-    return (flyin(sys.argv[1]))
+    return flyin(args[0], visual)
 
 
 if __name__ == '__main__':

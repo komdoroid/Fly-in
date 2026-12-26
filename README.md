@@ -23,6 +23,7 @@ No graph library is used: the search algorithm is implemented from scratch.
 
 - Python 3.10 or later
 - `venv` and `pip` (used by `make install`)
+- `tkinter` (only for the graphical view; included with most Python installations, or available as `python3-tk` on Debian and Ubuntu)
 
 The dependencies are listed in `requirements.txt`. `make install` installs them in the `.venv` virtual environment.
 
@@ -39,10 +40,17 @@ By default, `make run` uses `maps/easy/01_linear_path.txt`. Set `MAP` to use ano
 make run MAP=maps/hard/01_maze_nightmare.txt
 ```
 
-You can also run the program without the Makefile. It takes one map file as its argument:
+To also watch the drones move in a window, use `make visual`:
+
+```sh
+make visual MAP=maps/hard/01_maze_nightmare.txt
+```
+
+You can also run the program without the Makefile. It takes one map file as its argument, and `--visual` opens the graphical view:
 
 ```sh
 .venv/bin/python Fly-in.py maps/easy/01_linear_path.txt
+.venv/bin/python Fly-in.py --visual maps/easy/01_linear_path.txt
 ```
 
 ### Makefile rules
@@ -51,6 +59,7 @@ You can also run the program without the Makefile. It takes one map file as its 
 | --- | --- |
 | `make install` | Create the `.venv` virtual environment and install the dependencies |
 | `make run` | Run the program (choose a map with `MAP=`) |
+| `make visual` | Run the program and open the graphical view (choose a map with `MAP=`) |
 | `make debug` | Run the program in `pdb` (choose a map with `MAP=`) |
 | `make lint` | Run `flake8` and `mypy` |
 | `make lint-strict` | Run `flake8` and `mypy --strict` |
@@ -174,8 +183,11 @@ Routes already planned are never changed afterwards, so the result is not guaran
 | `algorithem.py` | Route search (`PathFinder`) |
 | `reservation_table.py` | Zone and connection reservations (`ReservationTable`) |
 | `simulation_engine.py` | Turn progression and output (`SimulationEngine`, `Drone`, `ColorFormatter`) |
+| `visualizer.py` | Optional graphical view (`Visualizer`) |
 
 ## Visual representation
+
+### Colored terminal output
 
 When a drone arrives in a zone, its entry is printed in the `color` that the map gives to that zone. A zone always has the same color, which makes it easier to see how far each drone has gone and where traffic builds up.
 
@@ -184,6 +196,27 @@ When a drone arrives in a zone, its entry is printed in the `color` that the map
 - Zones with no color or an unsupported one (such as `rainbow`) are printed without color.
 - Drones on a connection are also printed without color, which sets them apart from arrivals in colored zones.
 
+### Graphical view
+
+With `--visual`, the program prints the usual output and then opens a `tkinter` window that animates the same simulation. Seeing the whole map at once makes it easier to follow how drones split across routes, wait and avoid each other. Stepping back and forth helps when examining a particular turn.
+
+- Zones are drawn at their map coordinates in their own color. A gold ring marks `priority`, a dashed red ring marks `restricted` and an X marks `blocked`.
+- The number below a zone shows how many drones are there and its capacity, such as `2/3`. The start and end zones have no limit, so only the count is shown.
+- Thicker lines are connections with a higher capacity.
+- A drone moving to a `restricted` zone is halfway along the connection at the end of its first turn.
+- The top of the window shows the current turn, the number of delivered drones and the movements of that turn.
+- Zone names are hidden when the map is too crowded. Hover over a zone to see its name, type and capacity.
+
+| Action | Button | Key |
+| --- | --- | --- |
+| Play / pause | `Play` / `Pause` | Space |
+| Next turn | `Next >` | Right arrow |
+| Previous turn | `< Prev` | Left arrow |
+| Back to the start | `Reset` | Home |
+| Close the window | | Esc |
+
+A slider sets the playback speed. If `tkinter` or a display is not available, the program prints a message and the terminal output still works.
+
 ## Resources
 
 ### References
@@ -191,6 +224,7 @@ When a drone arrives in a zone, its entry is printed in the `color` that the map
 - D. Silver, "Cooperative Pathfinding" (2005): multi-agent route planning with a reservation table
 - [Python `heapq`](https://docs.python.org/3/library/heapq.html)
 - [Pydantic](https://docs.pydantic.dev/)
+- [Python `tkinter`](https://docs.python.org/3/library/tkinter.html)
 - [ANSI escape code](https://en.wikipedia.org/wiki/ANSI_escape_code)
 
 ### Use of AI
@@ -200,6 +234,7 @@ Claude Code was used for the following tasks:
 - **Design discussions:** the approach to the reservation table and the search through time, including pseudocode
 - **Display colors:** a proposed color code table for `ColorFormatter`
 - **Checks:** running the provided maps and looking for constraint violations
-- **Documentation:** drafting this README and translating it into English
+- **Graphical view:** choosing the library and writing `visualizer.py`, along with the `--visual` option and the `make visual` rule
+- **Documentation:** writing the docstrings, drafting this README and translating it into English
 
-The author reviewed the AI's suggestions and integrated them into the code.
+The graphical view and the docstrings were written directly by Claude Code at the author's request. For the rest of the code, the author reviewed the AI's suggestions and integrated them.
