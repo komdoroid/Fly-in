@@ -68,6 +68,10 @@ class PathFinder:
         dist_to_end: dict[str, int] = {self.end_hub: 0}
         queue: list[tuple[int, str]] = [(0, self.end_hub)]
 
+        # GoalがBlockedの場合
+        if self.end_hub not in self.adjacency_list:
+            return {}
+
         while queue:
             # Goalから探索を開始することで、ゴールまでの距離が求まる
             cost, zone = heapq.heappop(queue)

@@ -1,31 +1,31 @@
 .PHONY: install run debug lint lint-strict build clean fclean
 
+VENV = .venv
+PYTHON := $(VENV)/bin/python
+MAP    ?= maps/easy/01_linear_path.txt
+
 install:
-	uv python install 3.10
-	uv venv --python 3.10 .venv
-	uv pip install --python .venv/bin/python -r requirements.txt
-	uv pip install --python .venv/bin/python build
+	python3 -m venv $(VENV)
+	$(PYTHON) -m pip install -r requirements.txt
 
 run:
-	uv run Fly-in.py config.txt
+	$(PYTHON) Fly-in.py $(MAP)
 
 debug:
-	uv run python -m pdb Fly-in.py config.txt
+	$(PYTHON) -m pdb Fly-in.py $(MAP)
 
 lint:
-	flake8 .
-	mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports \
-		--disallow-untyped-defs --check-untyped-defs
+	$(PYTHON) -m flake8 .
+	$(PYTHON) -m mypy . --warn-return-any --warn-unused-ignores \
+                --ignore-missing-imports --disallow-untyped-defs \
+                --check-untyped-defs
 
 lint-strict:
-	flake8 .
-	mypy . --strict
-
-build:
-	uv run python -m build
+	$(PYTHON) -m flake8 .
+	$(PYTHON) -m mypy . --strict
 
 clean:
-	rm -rf __pycache__ */__pycache__ .mypy_cache dist build *.egg-info
+	rm -rf __pycache__ .mypy_cache
 
 fclean: clean
-	rm -rf .venv
+	rm -rf $(VENV)
