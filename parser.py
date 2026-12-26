@@ -1,3 +1,4 @@
+"""マップファイルの読み込みと検証。"""
 from typing import Any
 from enum import Enum
 from map_data import (
@@ -10,10 +11,20 @@ from map_data import (
 
 
 class ParseError(Exception):
+    """マップファイルの内容に誤りがあることを示す例外"""
     ...
 
 
 class MapKeyType(Enum):
+    """マップファイルの行頭に書くキーをまとめたEnum
+
+    Attributes:
+        NB_DRONES: ドローンの台数
+        START_HUB: スタートのHub
+        END_HUB: ゴールのHub
+        HUB: 通常のHub
+        CONNECTION: Hub同士の接続
+    """
     NB_DRONES = 'nb_drones'
     START_HUB = 'start_hub'
     END_HUB = 'end_hub'
@@ -37,7 +48,24 @@ ROLE_OF: dict[MapKeyType, HubRole] = {
 
 
 class MapParser:
+    """マップファイルを読み込み、検証してMapDataに変換するクラス
+
+    Attributes:
+        map_file: マップファイルのパス
+        nb_drones: ドローンの台数
+        hub_list: 読み込んだHubの一覧
+        connection_list: 読み込んだConnectionの一覧
+        hub_names: 登録済みのHub名。重複と未定義の確認に使う
+        conn_names: 登録済みの接続キー。重複の確認に使う
+        start_name: スタートのHub名
+        end_name: ゴールのHub名
+    """
     def __init__(self, map_file: str) -> None:
+        """読み込むファイルを設定し、結果の格納先を初期化する。
+
+        Args:
+            map_file(str): マップファイルのパス
+        """
         self.map_file: str = map_file
         self.nb_drones: int
         self.hub_list: list[Hub] = []
@@ -49,16 +77,16 @@ class MapParser:
         self.end_name: str
 
     def nb_drones_parse(self, nb_drones: str) -> int:
-        """ nb_dronesの値を返す
+        """nb_dronesの値を整数に変換する。
 
         Args:
-            nb_drone(str): Mapファイルから読み取ったnb_dronesの値
+            nb_drones(str): マップファイルから読み取ったnb_dronesの値
 
         Returns:
-            int: intに変換したnb_dronesの値。
+            int: ドローンの台数
 
         Raises:
-            ParseError: nb_dronesに数字以外が設定されているnb_dronesの値が負の値。
+            ParseError: 数字以外が含まれる場合、または1未満の場合
         """
         if not nb_drones.isdigit():
             raise ParseError("Values must be specified as numbers.")
@@ -67,6 +95,17 @@ class MapParser:
         return int(nb_drones)
 
     def _check_brackets(self, value: str) -> None:
+        """追加情報を囲む括弧が正しいことを確認する。
+
+        括弧がない場合は正常とする。ある場合は、'['と']'が1つずつで、
+        末尾が']'であることを確認する。
+
+        Args:
+            value(str): キーを除いた1行分の値
+
+        Raises:
+            ParseError: 括弧の数や位置が正しくない場合
+        """
         if ('[' not in value) and (']' not in value):
             return
         if ((value.count('[') != 1) or
@@ -74,17 +113,17 @@ class MapParser:
             raise ParseError("Metadata must be enclosed in a single '[...]'")
 
     def _additional_info_parse(self, info: str) -> dict[str, Any]:
-        ''' Hubの追加条件をパースする
+        """追加情報をキーと値に分割する。
 
         Args:
-            info(str): Mapファイルから読み取ったHubの追加情報全文
+            info(str): 括弧を除いた追加情報('key1=value1 key2=value2'の形式)
 
         Returns:
-            dict: 追加情報(xxxx=yyyy)をkey/valueに分割して格納した辞書。
+            dict[str, Any]: 追加情報の辞書。追加情報がなければ空の辞書。
 
         Raises:
-            ParseError: 'key1=value1 key2=value2'の形式でない場合
-        '''
+            ParseError: 'key=value'の形式でない場合
+        """
         try:
             for pair in info.split():
                 if "=" not in pair:
@@ -94,16 +133,20 @@ class MapParser:
             raise ParseError(e)
 
     def _parse_zone(self, value: str, role: HubRole) -> tuple[Hub, str]:
-        """ starting zoneの情報をパースする
+        """ゾーン定義(start_hub / end_hub / hub)の値をパースする。
+
+        スタートとゴールに指定されたmax_dronesは無視する。
 
         Args:
-            start_hub(str): Mapファイルから読み取ったstart_hubの値
+            value(str): マップファイルから読み取ったゾーン定義の値
+            role(HubRole): Hubの役割
 
         Returns:
-            int: intに変換したnb_dronesの値。
+            tuple[Hub, str]: 作成したHubとHub名
 
         Raises:
-            ParseError: nb_dronesに数字以外が設定されているnb_dronesの値が負の値。
+            ParseError: 括弧、項目数、座標、追加情報の形式が正しくない場合
+            ValidationError: ゾーンの種類や容量などの値が不正な場合
         """
         # 追加情報の[]をチェック
         self._check_brackets(value)
@@ -146,6 +189,21 @@ class MapParser:
                 splited_shub[0])
 
     def connection_parse(self, value: str, hub_names: set[str]) -> Connection:
+        """connectionの値をパースする。
+
+        a-bとb-aを同じ接続として扱えるように、Hub名は名前順に並べる。
+
+        Args:
+            value(str): マップファイルから読み取ったconnectionの値
+            hub_names(set[str]): 定義済みのHub名
+
+        Returns:
+            Connection: 作成したConnection
+
+        Raises:
+            ParseError: 形式が正しくない場合、または未定義のHub名を含む場合
+            ValidationError: 容量の値が不正な場合
+        """
         # 追加情報の[]をチェック
         self._check_brackets(value)
 
@@ -178,16 +236,13 @@ class MapParser:
 
     def _check_first_line(self, seen: set[MapKeyType]
                           ) -> None:
-        """ 'nb_drones'がファイルの先頭行（コメント除く）に記載されていることを確認する
+        """nb_dronesが先頭行(コメントと空行を除く)にあることを確認する。
 
         Args:
-            seen : すでにファイルに出現しているMapKeyType
-
-        Returns:
-            None
+            seen(set[MapKeyType]): すでに出現した、一度だけ書けるキー
 
         Raises:
-            ParseError : 'nb_drones'が先頭行でない場合
+            ParseError: nb_dronesより先に別のキーが出現した場合
         """
         if MapKeyType.NB_DRONES not in seen:
             raise ParseError(
@@ -198,6 +253,15 @@ class MapParser:
 
     def _check_uniqu_keys(self,  key_type: MapKeyType, seen: set[MapKeyType]
                           ) -> None:
+        """一度だけ書けるキーが重複していないことを確認する。
+
+        Args:
+            key_type(MapKeyType): 確認するキー
+            seen(set[MapKeyType]): すでに出現した、一度だけ書けるキー
+
+        Raises:
+            ParseError: キーがすでに出現している場合
+        """
         if key_type in seen:
             raise ParseError(
                     f"'{key_type.value}' is defined "
@@ -206,6 +270,18 @@ class MapParser:
         return
 
     def _split_key_value(self, content: str, line_nb: int) -> tuple[str, str]:
+        """1行を':'でキーと値に分割し、前後の空白を除く。
+
+        Args:
+            content(str): コメントを除いた1行分の文字列
+            line_nb(int): エラーメッセージに表示する行番号
+
+        Returns:
+            tuple[str, str]: キーと値
+
+        Raises:
+            ParseError: ':'が含まれていない場合
+        """
         key, sep, value = content.partition(':')
         if not sep:
             raise ParseError(
@@ -214,6 +290,14 @@ class MapParser:
         return key.strip(), value.strip()
 
     def _check_missing_keys(self, seen: set[MapKeyType]) -> None:
+        """必須のキーがすべて出現したことを確認する。
+
+        Args:
+            seen(set[MapKeyType]): 出現した必須のキー
+
+        Raises:
+            ParseError: 出現していない必須のキーがある場合
+        """
         missing = UNIQU_KEYS - seen
         names = ' '.join(sorted(key.value for key in missing))
         if missing:
@@ -221,6 +305,16 @@ class MapParser:
 
     def _register_zone(self, key_type: MapKeyType, hub: Hub, name: str
                        ) -> None:
+        """Hubを登録する。スタートとゴールの場合は名前も記録する。
+
+        Args:
+            key_type(MapKeyType): ゾーン定義のキー
+            hub(Hub): 登録するHub
+            name(str): Hub名
+
+        Raises:
+            ParseError: 同じ名前のHubが登録済みの場合
+        """
         if name in self.hub_names:
             raise ParseError(f"duplicate hub '{name}'")
         self.hub_names.add(name)
@@ -232,6 +326,18 @@ class MapParser:
 
     def _process_line(self, key: str, value: str, seen: set[MapKeyType]
                       ) -> None:
+        """1行分のキーを確認し、キーに応じて値をパースして登録する。
+
+        Args:
+            key(str): 行のキー
+            value(str): 行の値
+            seen(set[MapKeyType]): すでに出現した、一度だけ書けるキー。
+                該当するキーが出現した場合は、ここに追加する
+
+        Raises:
+            ParseError: 行の内容や順番が正しくない場合、または重複がある場合
+            ValueError: 未知のキーや不正な値が含まれる場合
+        """
         key_type = MapKeyType(key)
 
         # 'nb_dronesが先頭行
@@ -267,20 +373,15 @@ class MapParser:
                         "file is incorrect")
 
     def main_process(self) -> MapData:
-        """関数の概要を1行で簡潔に記述する（サマリー行）。
-
-        ここに必要に応じて、関数の詳細な説明を複数行で記述する。
-        セクションの区切りには空行を挟む。
-
-        Args:
-            base (float): 累乗される基数（引数の説明）。
-            exponent (int, optional): 累乗の指数。デフォルトは 2。
+        """マップファイルを読み込み、検証してMapDataに変換する。
 
         Returns:
-            float: 計算された累乗の結果（戻り値の説明）。
+            MapData: マップファイルの内容
 
         Raises:
-            ValueError: exponent に負の整数が指定された場合（例外の説明）。
+            ParseError: 行の内容に誤りがある場合、または必須のキーがない場合
+            ValidationError: Connectionが1つも定義されていない場合
+            OSError: ファイルを開けない場合
         """
         with open(self.map_file, 'r') as f:
             seen: set[MapKeyType] = set()

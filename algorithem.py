@@ -1,3 +1,4 @@
+"""ドローンの経路探索。"""
 import heapq
 from map_data import (
         State,
@@ -10,7 +11,22 @@ from reservation_table import ReservationTable
 
 
 class PathFinder:
+    """予約表の空きを確認しながら、1機ずつ経路を探索するクラス
+
+    Attributes:
+        start_hub: スタートのHub名
+        end_hub: ゴールのHub名
+        hubs_by_name: Hub名からHubを引く辞書
+        connections_by_name: 接続キーからConnectionを引く辞書
+        adjacency_list: Hub名から移動可能な隣接Hub名を引く辞書
+        dist_to_end: Hub名からゴールまでの最短ターン数を引く辞書
+    """
     def __init__(self, graph_structure: GraphStructure) -> None:
+        """Graph構造から、探索に使う辞書を作成する。
+
+        Args:
+            graph_structure(GraphStructure): MapのGraph構造
+        """
         # SimulationEngineを実装して全体のドローンの動きを制御する事
         self.start_hub: str = graph_structure.start_hub
         self.end_hub: str = graph_structure.end_hub
@@ -29,6 +45,14 @@ class PathFinder:
         self.dist_to_end: dict[str, int] = self._build_dist_to_end()
 
     def _build_hubs_by_name(self, hub_list: list[Hub]) -> dict[str, Hub]:
+        """Hub名からHubを引く辞書を作成する。
+
+        Args:
+            hub_list(list[Hub]): すべてのHub
+
+        Returns:
+            dict[str, Hub]: Hub名をキーとする辞書
+        """
         hubs_by_name: dict[str, Hub] = {}
         for hub in hub_list:
             hubs_by_name[hub.name] = hub
@@ -38,6 +62,14 @@ class PathFinder:
     def _build_connections_by_name(
             self, connection_list: list[Connection]
             ) -> dict[tuple[str, str], Connection]:
+        """接続キーからConnectionを引く辞書を作成する。
+
+        Args:
+            connection_list(list[Connection]): すべてのConnection
+
+        Returns:
+            dict[tuple[str, str], Connection]: 名前順のHub名の組をキーとする辞書
+        """
         connections_by_name: dict[tuple[str, str], Connection] = {}
         for connection in connection_list:
             connections_by_name[connection.connected_hub] = connection
@@ -48,6 +80,16 @@ class PathFinder:
             self,
             gs: GraphStructure
             ) -> dict[str, list[str]]:
+        """各Hubから移動可能な隣接Hubの一覧を作成する。
+
+        blockedのHubと、それにつながるConnectionは含めない。
+
+        Args:
+            gs(GraphStructure): MapのGraph構造
+
+        Returns:
+            dict[str, list[str]]: Hub名をキー、隣接Hub名のリストを値とする辞書
+        """
         adj_list: dict[str, list[str]] = {}
         for hub in gs.hub_list:
             if hub.zone_type == ZoneType.BLOCKED:
@@ -65,6 +107,14 @@ class PathFinder:
         return adj_list
 
     def _build_dist_to_end(self) -> dict[str, int]:
+        """ゴールから各Hubまでをダイクストラ法で探索し、最短ターン数を求める。
+
+        容量と待機は考慮しない。
+
+        Returns:
+            dict[str, int]: Hub名をキー、ゴールまでの最短ターン数を値とする辞書。
+                ゴールに到達できないHubは含まない。ゴールがblockedなら空の辞書。
+        """
         dist_to_end: dict[str, int] = {self.end_hub: 0}
         queue: list[tuple[int, str]] = [(0, self.end_hub)]
 
@@ -91,12 +141,35 @@ class PathFinder:
         return dist_to_end
 
     def get_start_instance(self) -> Hub:
+        """スタートのHubを返す。
+
+        Returns:
+            Hub: スタートのHub
+        """
         return self.hubs_by_name[self.start_hub]
 
     def get_end_instance(self) -> Hub:
+        """ゴールのHubを返す。
+
+        Returns:
+            Hub: ゴールのHub
+        """
         return self.hubs_by_name[self.end_hub]
 
     def plan(self, table: ReservationTable) -> None | list[State]:
+        """予約表の空きを確認しながら、1機分の経路を探索する。
+
+        (Hub名, ターン)を1つの状態とするダイクストラ法で、待機と移動を試す。
+        同じターン数なら、priorityのHubを多く通る経路を先に評価する。
+        予約表は参照するだけで、更新しない。
+
+        Args:
+            table(ReservationTable): 計画済みのドローンの予約表
+
+        Returns:
+            None | list[State]: スタートからゴールまでの(Hub名, ターン)の列。
+                経路が見つからない場合はNone。
+        """
         graph = self.adjacency_list
         start = self.start_hub
 

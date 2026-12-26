@@ -1,3 +1,4 @@
+"""HubとConnectionの予約状況の管理。"""
 from map_data import (
         Hub,
         Connection,
@@ -6,7 +7,19 @@ from map_data import State, EdgeKey
 
 
 class ReservationTable:
+    """HubとConnectionの使用数をターンごとに記録する予約表
+
+    Attributes:
+        hub_usage: (Hub名, ターン)ごとのドローン数
+        link_usage: (接続キー, ターン)ごとのドローン数
+    """
     def __init__(self, start_hub: str, end_hub: str) -> None:
+        """空の予約表を作成する。
+
+        Args:
+            start_hub(str): スタートのHub名。容量は無制限として扱う
+            end_hub(str): ゴールのHub名。容量は無制限として扱う
+        """
         # (hub, turn) -> 台数
         self.hub_usage: dict[State, int] = {}
         # (edge, turn) -> 台数
@@ -15,21 +28,15 @@ class ReservationTable:
         self._unlimited: set[str] = {start_hub, end_hub}
 
     def hub_free(self, hub: Hub, turn: int) -> bool:
-        ''' 移動しようとしているHubのcapacityに余裕があるか確認する
+        """指定したターンにHubの容量に空きがあるか確認する。
 
         Args:
-            hub(Hub): 判定したいHub
-            turn(int): Hubを利用するターン
+            hub(Hub): 確認したいHub
+            turn(int): Hubに滞在するターン
 
         Returns:
-            bool: hubに移動可能True / hubに移動不可False
-
-        Raises:
-            ParseError: 'key1=value1 key2=value2'の形式でない場合
-
-        Examples:
-            使用例を記載する（doctest形式も可能）。
-        '''
+            bool: 空きがあればTrue。スタートとゴールは常にTrue。
+        """
         is_free: bool = True
         if hub.name in self._unlimited:
             return is_free
@@ -40,21 +47,15 @@ class ReservationTable:
         return is_free
 
     def link_free(self, conn: Connection, turn: int) -> bool:
-        ''' 移動しようとしているconnectionのcapacityに余裕があるか確認する
+        """指定したターンにConnectionの容量に空きがあるか確認する。
 
         Args:
-            connection(Connection): 判定したいConnection
-            turn(int): connectionを利用するターン
+            conn(Connection): 確認したいConnection
+            turn(int): Connectionを通過するターン
 
         Returns:
-            dict: 追加情報(xxxx=yyyy)をkey/valueに分割して格納した辞書。
-
-        Raises:
-            ParseError: 'key1=value1 key2=value2'の形式でない場合
-
-        Examples:
-            使用例を記載する（doctest形式も可能）。
-        '''
+            bool: 空きがあればTrue。
+        """
         is_free: bool = True
         if not conn.max_link_capacity:
             return is_free
@@ -64,6 +65,14 @@ class ReservationTable:
         return is_free
 
     def reserve(self, path: list[State]) -> None:
+        """1機分の経路を予約表に登録する。
+
+        Connectionは出発の次のターン、Hubは到着したターンの使用数を増やす。
+        スタートとゴールは容量が無制限なので、Hubの使用数には数えない。
+
+        Args:
+            path(list[State]): スタートからゴールまでの(Hub名, ターン)の列
+        """
         # (start, 0) -> (hub_a, 1) -> ...のように続く
         for i in range(len(path) - 1):
             depa = path[i]
@@ -86,4 +95,9 @@ class ReservationTable:
             self._last_turn = max(self._last_turn, dest[1])
 
     def last_turn(self) -> int:
+        """予約済みの経路のうち、最も遅いターンを返す。
+
+        Returns:
+            int: 予約済みの最終ターン。予約がなければ0。
+        """
         return self._last_turn
