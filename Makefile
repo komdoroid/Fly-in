@@ -2,7 +2,7 @@
 
 VENV = .venv
 PYTHON := $(VENV)/bin/python
-MAP    ?= maps/easy/01_linear_path.txt
+MAP    ?= maps/hard/01_maze_nightmare.txt
 
 install:
 	python3 -m venv $(VENV)
