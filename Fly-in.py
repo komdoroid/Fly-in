@@ -1,10 +1,10 @@
 """Fly-inのエントリーポイント。"""
 import sys
-from map_data import GraphStructure, MapData
-from algorithem import PathFinder
-from parser import MapParser, ParseError
-from simulation_engine import Drone, SimulationEngine, UnreachableError
-from reservation_table import ReservationTable
+from flyin.map_data import GraphStructure, MapData
+from flyin.path_finder import PathFinder
+from flyin.parser import MapParser, ParseError
+from flyin.simulation_engine import Drone, SimulationEngine, UnreachableError
+from flyin.reservation_table import ReservationTable
 
 
 def show_visual(graph: GraphStructure, drones: list[Drone]) -> None:
@@ -18,7 +18,7 @@ def show_visual(graph: GraphStructure, drones: list[Drone]) -> None:
     """
     # tkinterがない環境でも通常の実行ができるように、ここでimportする
     try:
-        from visualizer import Visualizer, VisualizerError
+        from flyin.visualizer import Visualizer, VisualizerError
     except ImportError as e:
         print(f"Visualizer is not available: {e}", file=sys.stderr)
         return

@@ -1,7 +1,7 @@
 """シミュレーションの進行と結果の出力。"""
-from map_data import State
-from algorithem import PathFinder
-from reservation_table import ReservationTable
+from flyin.map_data import State
+from flyin.path_finder import PathFinder
+from flyin.reservation_table import ReservationTable
 
 
 class UnreachableError(Exception):

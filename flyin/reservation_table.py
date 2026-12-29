@@ -1,9 +1,9 @@
 """HubとConnectionの予約状況の管理。"""
-from map_data import (
+from flyin.map_data import (
         Hub,
         Connection,
         )
-from map_data import State, EdgeKey
+from flyin.map_data import State, EdgeKey
 
 
 class ReservationTable:

@@ -4,4 +4,6 @@ fly-in-env/
 
 # Python のキャッシュ
 __pycache__/
-*.pyc/
+*.pyc
+.mypy_chache/
+

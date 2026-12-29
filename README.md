@@ -175,15 +175,18 @@ Routes already planned are never changed afterwards, so the result is not guaran
 
 ### File structure
 
+`Fly-in.py` is the entry point, and the modules it uses are in the `flyin/` package.
+
 | File | Role |
 | --- | --- |
 | `Fly-in.py` | Entry point: connects the components and prints errors |
-| `parser.py` | Reads and validates map files (`MapParser`) |
-| `map_data.py` | Data models for zones, connections and the map (pydantic) |
-| `algorithem.py` | Route search (`PathFinder`) |
-| `reservation_table.py` | Zone and connection reservations (`ReservationTable`) |
-| `simulation_engine.py` | Turn progression and output (`SimulationEngine`, `Drone`, `ColorFormatter`) |
-| `visualizer.py` | Optional graphical view (`Visualizer`) |
+| `flyin/parser.py` | Reads and validates map files (`MapParser`) |
+| `flyin/map_data.py` | Data models for zones, connections and the map (pydantic) |
+| `flyin/path_finder.py` | Route search (`PathFinder`) |
+| `flyin/reservation_table.py` | Zone and connection reservations (`ReservationTable`) |
+| `flyin/simulation_engine.py` | Turn progression and output (`SimulationEngine`, `Drone`, `ColorFormatter`) |
+| `flyin/visualizer.py` | Optional graphical view (`Visualizer`) |
+| `maps/` | Maps provided with the subject |
 
 ## Visual representation
 
@@ -234,7 +237,8 @@ Claude Code was used for the following tasks:
 - **Design discussions:** the approach to the reservation table and the search through time, including pseudocode
 - **Display colors:** a proposed color code table for `ColorFormatter`
 - **Checks:** running the provided maps and looking for constraint violations
-- **Graphical view:** choosing the library and writing `visualizer.py`, along with the `--visual` option and the `make visual` rule
+- **Project structure:** suggesting the `flyin/` package layout
+- **Graphical view:** choosing the library and writing `flyin/visualizer.py`, along with the `--visual` option and the `make visual` rule
 - **Documentation:** writing the docstrings, drafting this README and translating it into English
 
 The graphical view and the docstrings were written directly by Claude Code at the author's request. For the rest of the code, the author reviewed the AI's suggestions and integrated them.

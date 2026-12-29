@@ -1,13 +1,13 @@
 """ドローンの経路探索。"""
 import heapq
-from map_data import (
+from flyin.map_data import (
         State,
         ZoneType,
         Hub,
         Connection,
         GraphStructure,
         )
-from reservation_table import ReservationTable
+from flyin.reservation_table import ReservationTable
 
 
 class PathFinder:

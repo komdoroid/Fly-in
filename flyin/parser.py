@@ -1,7 +1,7 @@
 """マップファイルの読み込みと検証。"""
 from typing import Any
 from enum import Enum
-from map_data import (
+from flyin.map_data import (
         HubRole,
         MapData,
         GraphStructure,

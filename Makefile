@@ -28,7 +28,7 @@ lint-strict:
 	$(PYTHON) -m mypy . --strict
 
 clean:
-	rm -rf __pycache__ .mypy_cache
+	rm -rf __pycache__ flyin/__pycache__ .mypy_cache
 
 fclean: clean
 	rm -rf $(VENV)
