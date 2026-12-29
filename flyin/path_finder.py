@@ -27,7 +27,6 @@ class PathFinder:
         Args:
             graph_structure(GraphStructure): MapのGraph構造
         """
-        # SimulationEngineを実装して全体のドローンの動きを制御する事
         self.start_hub: str = graph_structure.start_hub
         self.end_hub: str = graph_structure.end_hub
 
