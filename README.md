@@ -236,9 +236,252 @@ Claude Code was used for the following tasks:
 
 - **Design discussions:** the approach to the reservation table and the search through time, including pseudocode
 - **Display colors:** a proposed color code table for `ColorFormatter`
-- **Checks:** running the provided maps and looking for constraint violations
-- **Project structure:** suggesting the `flyin/` package layout
 - **Graphical view:** choosing the library and writing `flyin/visualizer.py`, along with the `--visual` option and the `make visual` rule
 - **Documentation:** writing the docstrings, drafting this README and translating it into English
 
 The graphical view and the docstrings were written directly by Claude Code at the author's request. For the rest of the code, the author reviewed the AI's suggestions and integrated them.
+
+---
+
+# Fly-in(日本語版)
+
+*このプロジェクトは、42のカリキュラムの一環としてkkomuratが作成しました。*
+
+## 概要
+
+Fly-inは、複数のドローンをスタートのゾーンからゴールのゾーンまで、できるだけ少ないターン数で移動させる経路計画シミュレーターです。
+
+マップは、ゾーン(ハブ)と、それらをつなぐ双方向の接続からなるグラフとして与えられます。ゾーンと接続には同時に使えるドローン数の上限があり、移動コストはゾーンの種類によって変わります。プログラムはこれらの制約の中で全ドローンの動きを計画し、ターンごとの動きを色付きでターミナルに表示します。
+
+| ゾーンの種類 | 移動コスト | 説明 |
+| --- | --- | --- |
+| `normal` | 1ターン | 標準のゾーン(デフォルト) |
+| `priority` | 1ターン | ターン数が同じ場合に優先される |
+| `restricted` | 2ターン | 1ターン目は接続上にいて、2ターン目に到着する |
+| `blocked` | 進入不可 | 経路に含めることができない |
+
+グラフ用のライブラリは使わず、探索アルゴリズムを一から実装しています。
+
+## 使い方
+
+### 必要な環境
+
+- Python 3.10以降
+- `venv`と`pip`(`make install`で使用)
+- `tkinter`(グラフィカル表示でのみ使用。多くのPython環境に付属しており、DebianやUbuntuでは`python3-tk`として入手できます)
+
+依存パッケージは`requirements.txt`に記載しています。`make install`を実行すると、仮想環境`.venv`にインストールされます。
+
+### インストールと実行
+
+```sh
+make install
+make run
+```
+
+`make run`は、デフォルトで`maps/easy/01_linear_path.txt`を使います。別のマップを使う場合は`MAP`を指定します。
+
+```sh
+make run MAP=maps/hard/01_maze_nightmare.txt
+```
+
+ドローンの動きをウィンドウでも見る場合は、`make visual`を使います。
+
+```sh
+make visual MAP=maps/hard/01_maze_nightmare.txt
+```
+
+Makefileを使わずに実行することもできます。引数にはマップファイルを1つ指定します。`--visual`を付けると、グラフィカル表示が開きます。
+
+```sh
+.venv/bin/python Fly-in.py maps/easy/01_linear_path.txt
+.venv/bin/python Fly-in.py --visual maps/easy/01_linear_path.txt
+```
+
+### Makefileのルール
+
+| コマンド | 動作 |
+| --- | --- |
+| `make install` | 仮想環境`.venv`を作成し、依存パッケージをインストールする |
+| `make run` | プログラムを実行する(`MAP=`でマップを指定) |
+| `make visual` | プログラムを実行し、グラフィカル表示を開く(`MAP=`でマップを指定) |
+| `make debug` | プログラムを`pdb`で実行する(`MAP=`でマップを指定) |
+| `make lint` | `flake8`と`mypy`を実行する |
+| `make lint-strict` | `flake8`と`mypy --strict`を実行する |
+| `make clean` | キャッシュなどの一時ファイルを削除する |
+| `make fclean` | `clean`に加えて`.venv`も削除する |
+
+### マップファイルの形式
+
+```text
+# コメント
+nb_drones: 5
+start_hub: hub 0 0 [color=green]
+end_hub: goal 10 10 [color=yellow]
+hub: roof1 3 4 [zone=restricted color=red]
+hub: corridorA 4 3 [zone=priority max_drones=2]
+connection: hub-roof1
+connection: hub-corridorA [max_link_capacity=2]
+```
+
+- コメントと空行を除いて、`nb_drones`を最初の行に書く必要があります。
+- `[...]`内のメタデータは省略できます。`max_drones`と`max_link_capacity`のデフォルト値は1です。
+- スタートとゴールのゾーンには容量の上限がないため、`max_drones`を指定しても無視されます。
+- ゾーン名に`-`と空白は使えません。
+
+ファイルの形式が正しくない場合や、ゴールに到達できる経路がない場合は、メッセージを表示して終了します。
+
+## 実行例
+
+入力(`maps/easy/01_linear_path.txt`):
+
+```text
+nb_drones: 2
+
+start_hub: start 0 0 [color=green]
+hub: waypoint1 1 0 [color=blue]
+hub: waypoint2 2 0 [color=blue]
+end_hub: goal 3 0 [color=red]
+
+connection: start-waypoint1
+connection: waypoint1-waypoint2
+connection: waypoint2-goal
+```
+
+期待される出力(ターミナルでは色付きで表示されます):
+
+```text
+D1-waypoint1
+D1-waypoint2 D2-waypoint1
+D1-goal D2-waypoint2
+D2-goal
+```
+
+1行が1ターンに対応し、そのターンに移動したドローンだけを表示します。
+
+- `D<ID>-<ゾーン>`: ドローンがゾーンに到着した
+- `D<ID>-<移動元>-<移動先>`: ドローンが`restricted`のゾーンへ向かう接続上にいる
+
+## アルゴリズムと実装方針
+
+### 全体の流れ
+
+ドローンに順番を付けて計画する方式(prioritized planning)を採用しています。1機ずつ経路を計画し、決まった経路を予約表に記録します。
+
+1. マップを読み込み、内容を検証する。
+2. 各ゾーンからゴールまでの最短ターン数を計算する。
+3. 予約表で容量の空きを確認しながら、1機分の経路を探索する。
+4. 経路を予約表に記録し、次のドローンに進む。
+5. 全ドローンの経路が決まったら、ターンごとの動きを表示する。
+
+後から計画するドローンは、すでに満員の場所を避けて、別の経路を通るか待機します。この1つの仕組みで、経路の分散、待機、衝突の防止をまとめて実現しています。
+
+### 時間を含めた探索
+
+探索にはダイクストラ法を使い、`(ゾーン, ターン)`の組を1つの状態として扱います。各状態から、次の行動を試します。
+
+| 行動 | 到着 | 確認する容量 |
+| --- | --- | --- |
+| 待機 | 1ターン後 | 1ターン後の、今いるゾーン |
+| `normal` / `priority`への移動 | 1ターン後 | 1ターン後の、接続と移動先 |
+| `restricted`への移動 | 2ターン後 | 1ターン後の接続と、2ターン後の移動先 |
+
+- **優先順位:** ヒープは(ターン数, 優先度の値)の順に並びます。経路上の`priority`のゾーン1つにつき優先度の値が1下がるため、ターン数が同じ経路の中では、`priority`を多く通る経路が先に評価されます。
+- **接続上で待機しない:** `restricted`のゾーンへ出発する前に、2ターン後にそのゾーンに空きがあることを確認します。そのため、ドローンが接続上で動けなくなることはありません。
+- **空いた容量の再利用:** ゾーンの使用数は各ターンの終了時点で数えます。そのため、あるドローンが出て空いた場所に、同じターンのうちに別のドローンが入れます。
+
+### 探索範囲の制限
+
+ドローンは何度でも待機できるため、探索を必ず終わらせるには上限が必要です。上限は、予約済みの最後のターンに、スタートからゴールまでの最短ターン数を足した値です。現在のターンにゴールまでの最短ターン数を足した値がこの上限を超える状態からは、探索を進めません。この最短ターン数は一度だけ計算し、全ドローンで使い回します。スタートからゴールに到達できないことも、探索を始める前にこの値からわかります。
+
+### 計算量
+
+ゾーン数をV、接続数をE、ターンの上限をT、ドローン数をNとします。
+
+- **時間:** 1機あたりO((V + E) · T · log(V · T))。全体ではそのN倍
+- **メモリ:** 1回の探索でO((V + E) · T)、予約表でO((V + E) · T)、全ドローンの経路でO(N · T)
+
+### 制限事項
+
+一度決めた経路は後から変更しないため、すべてのマップで最適な結果になるとは限りません。課題で提供されたマップでは、課題に記載された最適値と一致しています。
+
+| マップ | ドローン数 | 結果(ターン) | 最適値(ターン) |
+| --- | ---: | ---: | ---: |
+| easy/01_linear_path | 2 | 4 | 4 |
+| easy/02_simple_fork | 4 | 4 | 4 |
+| easy/03_basic_capacity | 4 | 4 | 4 |
+| medium/01_dead_end_trap | 5 | 8 | 8 |
+| medium/02_circular_loop | 6 | 10 | 10 |
+| medium/03_priority_puzzle | 5 | 6 | 6 |
+| hard/01_maze_nightmare | 8 | 13 | 13 |
+| hard/02_capacity_hell | 12 | 16 | 16 |
+| hard/03_ultimate_challenge | 15 | 26 | 26 |
+| challenger/01_the_impossible_dream | 25 | 43 | 43 |
+
+### ファイル構成
+
+`Fly-in.py`がエントリーポイントで、そこから使うモジュールは`flyin/`パッケージにまとめています。
+
+| ファイル | 役割 |
+| --- | --- |
+| `Fly-in.py` | エントリーポイント。各部品をつなぎ、エラーを表示する |
+| `flyin/parser.py` | マップファイルの読み込みと検証(`MapParser`) |
+| `flyin/map_data.py` | ゾーン、接続、マップのデータモデル(pydantic) |
+| `flyin/path_finder.py` | 経路探索(`PathFinder`) |
+| `flyin/reservation_table.py` | ゾーンと接続の予約管理(`ReservationTable`) |
+| `flyin/simulation_engine.py` | ターンの進行と出力(`SimulationEngine`、`Drone`、`ColorFormatter`) |
+| `flyin/visualizer.py` | 任意で使えるグラフィカル表示(`Visualizer`) |
+| `maps/` | 課題で提供されたマップ |
+
+## 視覚的な表現
+
+### ターミナルの色付き出力
+
+ドローンがゾーンに到着すると、マップでそのゾーンに指定された`color`で表示します。同じゾーンは常に同じ色になるため、各ドローンがどこまで進んだか、どこが混雑しているかがわかりやすくなります。
+
+- 基本色には標準のANSIコードを使います。`orange`や`purple`などには256色のコードを使います。
+- `black`は、黒い背景でも読めるように灰色で表示します。
+- 色の指定がないゾーンと、対応していない色(`rainbow`など)のゾーンは、色なしで表示します。
+- 接続上のドローンも色なしで表示するため、色付きのゾーンへの到着と区別できます。
+
+### グラフィカル表示
+
+`--visual`を付けると、通常の出力の後に`tkinter`のウィンドウが開き、同じシミュレーションをアニメーションで表示します。マップ全体を一度に見渡せるため、ドローンが経路を分け合い、待機し、互いを避ける様子を追いやすくなります。1ターンずつ前後に移動できるので、特定のターンを詳しく調べるときにも役立ちます。
+
+- ゾーンは、マップの座標の位置に、それぞれの色で描かれます。金色の輪は`priority`、赤い破線の輪は`restricted`、Xは`blocked`を表します。
+- ゾーンの下の数字は、`2/3`のように、そこにいるドローン数と容量を示します。スタートとゴールには上限がないため、ドローン数だけを表示します。
+- 線が太いほど、接続の容量が大きいことを表します。
+- `restricted`のゾーンへ移動中のドローンは、1ターン目の終了時に接続の中間に表示されます。
+- ウィンドウの上部には、現在のターン、到着済みのドローン数、そのターンの動きを表示します。
+- マップが混み合っている場合、ゾーン名は表示しません。ゾーンにカーソルを合わせると、名前、種類、容量を確認できます。
+
+| 操作 | ボタン | キー |
+| --- | --- | --- |
+| 再生 / 一時停止 | `Play` / `Pause` | スペース |
+| 次のターン | `Next >` | 右矢印 |
+| 前のターン | `< Prev` | 左矢印 |
+| 最初に戻る | `Reset` | Home |
+| ウィンドウを閉じる | | Esc |
+
+再生速度はスライダーで変更できます。`tkinter`または画面表示が使えない環境では、メッセージを表示します。その場合もターミナルへの出力は動作します。
+
+## 参考資料
+
+### 参考文献
+
+- D. Silver, "Cooperative Pathfinding" (2005): 予約表を使った複数エージェントの経路計画
+- [Python `heapq`](https://docs.python.org/3/library/heapq.html)
+- [Pydantic](https://docs.pydantic.dev/)
+- [Python `tkinter`](https://docs.python.org/3/library/tkinter.html)
+- [ANSIエスケープコード](https://en.wikipedia.org/wiki/ANSI_escape_code)
+
+### AIの利用
+
+Claude Codeを次の作業に使用しました。
+
+- **設計の相談:** 予約表と、時間を含めた探索の進め方(疑似コードを含む)
+- **表示色:** `ColorFormatter`で使う色コード表の提案
+- **グラフィカル表示:** ライブラリの選定と`flyin/visualizer.py`の作成、`--visual`オプションと`make visual`ルールの追加
+- **ドキュメント:** docstringの作成、このREADMEの下書きと英訳
+
+グラフィカル表示とdocstringは、作者の依頼によりClaude Codeが直接作成しました。それ以外のコードは、作者がAIの提案を確認したうえで取り入れました。
