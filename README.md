@@ -243,9 +243,7 @@ The graphical view and the docstrings were written directly by Claude Code at th
 
 ---
 
-# Fly-in(日本語版)
-
-*このプロジェクトは、42のカリキュラムの一環としてkkomuratが作成しました。*
+# Fly-in
 
 ## 概要
 
