@@ -76,7 +76,7 @@ class MapParser:
         self.start_name: str
         self.end_name: str
 
-    def nb_drones_parse(self, nb_drones: str) -> int:
+    def _nb_drones_parse(self, nb_drones: str) -> int:
         """nb_dronesの値を整数に変換する。
 
         Args:
@@ -188,7 +188,7 @@ class MapParser:
                     ),
                 splited_shub[0])
 
-    def connection_parse(self, value: str, hub_names: set[str]) -> Connection:
+    def _connection_parse(self, value: str, hub_names: set[str]) -> Connection:
         """connectionの値をパースする。
 
         a-bとb-aを同じ接続として扱えるように、Hub名は名前順に並べる。
@@ -352,7 +352,7 @@ class MapParser:
 
         match key:
             case MapKeyType.NB_DRONES.value:
-                self.nb_drones = self.nb_drones_parse(value)
+                self.nb_drones = self._nb_drones_parse(value)
             case (MapKeyType.START_HUB.value
                   | MapKeyType.END_HUB.value
                   | MapKeyType.HUB.value):
@@ -360,7 +360,7 @@ class MapParser:
                         value, ROLE_OF[key_type])
                 self._register_zone(key_type, hub, name)
             case MapKeyType.CONNECTION.value:
-                conn = self.connection_parse(value, self.hub_names)
+                conn = self._connection_parse(value, self.hub_names)
                 a, b = conn.connected_hub
                 if conn.connected_hub in self.conn_names:
                     raise ParseError(
