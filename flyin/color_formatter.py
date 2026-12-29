@@ -1,3 +1,6 @@
+"""ターミナル出力の色付け。"""
+
+
 class ColorFormatter:
     """ゾーンの色名をANSIエスケープシーケンスに変換するクラス"""
     _CODES: dict[str, str] = {

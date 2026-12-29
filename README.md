@@ -34,10 +34,10 @@ make install
 make run
 ```
 
-By default, `make run` uses `maps/easy/01_linear_path.txt`. Set `MAP` to use another map:
+By default, `make run` uses `maps/hard/01_maze_nightmare.txt`. Set `MAP` to use another map:
 
 ```sh
-make run MAP=maps/hard/01_maze_nightmare.txt
+make run MAP=maps/easy/01_linear_path.txt
 ```
 
 To also watch the drones move in a window, use `make visual`:
@@ -184,7 +184,9 @@ Routes already planned are never changed afterwards, so the result is not guaran
 | `flyin/map_data.py` | Data models for zones, connections and the map (pydantic) |
 | `flyin/path_finder.py` | Route search (`PathFinder`) |
 | `flyin/reservation_table.py` | Zone and connection reservations (`ReservationTable`) |
-| `flyin/simulation_engine.py` | Turn progression and output (`SimulationEngine`, `Drone`, `ColorFormatter`) |
+| `flyin/drone.py` | Route and position of one drone (`Drone`) |
+| `flyin/simulation_engine.py` | Turn progression and output (`SimulationEngine`) |
+| `flyin/color_formatter.py` | Terminal colors (`ColorFormatter`) |
 | `flyin/visualizer.py` | Optional graphical view (`Visualizer`) |
 | `maps/` | Maps provided with the subject |
 
@@ -277,10 +279,10 @@ make install
 make run
 ```
 
-`make run`は、デフォルトで`maps/easy/01_linear_path.txt`を使います。別のマップを使う場合は`MAP`を指定します。
+`make run`は、デフォルトで`maps/hard/01_maze_nightmare.txt`を使います。別のマップを使う場合は`MAP`を指定します。
 
 ```sh
-make run MAP=maps/hard/01_maze_nightmare.txt
+make run MAP=maps/easy/01_linear_path.txt
 ```
 
 ドローンの動きをウィンドウでも見る場合は、`make visual`を使います。
@@ -427,7 +429,9 @@ D2-goal
 | `flyin/map_data.py` | ゾーン、接続、マップのデータモデル(pydantic) |
 | `flyin/path_finder.py` | 経路探索(`PathFinder`) |
 | `flyin/reservation_table.py` | ゾーンと接続の予約管理(`ReservationTable`) |
-| `flyin/simulation_engine.py` | ターンの進行と出力(`SimulationEngine`、`Drone`、`ColorFormatter`) |
+| `flyin/drone.py` | ドローン1機の経路と現在地(`Drone`) |
+| `flyin/simulation_engine.py` | ターンの進行と出力(`SimulationEngine`) |
+| `flyin/color_formatter.py` | ターミナルの色付け(`ColorFormatter`) |
 | `flyin/visualizer.py` | 任意で使えるグラフィカル表示(`Visualizer`) |
 | `maps/` | 課題で提供されたマップ |
 

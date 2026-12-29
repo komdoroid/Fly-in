@@ -1,3 +1,4 @@
+"""ドローン1機の経路と現在地の管理。"""
 from flyin.map_data import State
 
 
