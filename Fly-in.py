@@ -3,8 +3,9 @@ import sys
 from flyin.map_data import GraphStructure, MapData
 from flyin.path_finder import PathFinder
 from flyin.parser import MapParser, ParseError
-from flyin.simulation_engine import Drone, SimulationEngine, UnreachableError
+from flyin.simulation_engine import SimulationEngine, UnreachableError
 from flyin.reservation_table import ReservationTable
+from flyin.drone import Drone
 
 
 def show_visual(graph: GraphStructure, drones: list[Drone]) -> None:

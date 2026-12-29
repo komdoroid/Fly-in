@@ -4,7 +4,7 @@ import signal
 import tkinter as tk
 from tkinter import font
 from flyin.map_data import GraphStructure, Hub, HubRole, ZoneType
-from flyin.simulation_engine import Drone
+from flyin.drone import Drone
 
 FRAME_MS: int = 33
 MARGIN_X: int = 80
